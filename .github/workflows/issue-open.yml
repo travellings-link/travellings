@@ -262,7 +262,7 @@ jobs:
             - 首次内容绘制（FCP）：${ms(perf.fcpMs)}
             - 检索到开往入口：${ms(perf.entryMs)}
             - 最大内容绘制（LCP）：${ms(perf.lcpMs)}
-            - 完全加载完成（load）：${ms(perf.loadMs)}`
+            - 完全加载完成（load）：${ms(perf.loadMs)}${perf.runs > 1 ? `（${perf.runs} 轮中位数）` : ''}`
               : '';
 
             let result = `站点信息自动检查完毕🎉  
