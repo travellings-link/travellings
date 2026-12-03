@@ -256,13 +256,18 @@ jobs:
             // 性能指标（毫秒）。老版本 bot / 采不到时不输出，不硬凑 0。
             const perf = json_result["perf"];
             const ms = (v) => (typeof v === 'number' && v > 0 ? v + 'ms' : '未采集');
+            // 区间只在各轮不同（min<max）时附在数值后面：一致就不带，稳定站不刷屏。
+            // 采不到的值只写「未采集」，不挂区间也不挂轮数——那是没测到，不是测得快。
+            const rng = (r) => (Array.isArray(r) && r.length === 2 && r[1] > r[0]) ? `（各轮 ${r[0]}~${r[1]}ms）` : '';
+            const val = (v, r) => (typeof v === 'number' && v > 0) ? v + 'ms' + rng(r) : '未采集';
             const perfLines = perf
               ? `
-            - GET 响应时长：${ms(perf.getMs)}
-            - 首次内容绘制（FCP）：${ms(perf.fcpMs)}
-            - 检索到开往入口：${ms(perf.entryMs)}
-            - 最大内容绘制（LCP）：${ms(perf.lcpMs)}
-            - 完全加载完成（load）：${ms(perf.loadMs)}${perf.runs > 1 ? `（${perf.runs} 轮中位数）` : ''}`
+            - GET 响应时长：${val(perf.getMs, perf.getRange)}
+            - 首次内容绘制（FCP）：${val(perf.fcpMs, perf.fcpRange)}
+            - 检索到开往入口：${val(perf.entryMs, perf.entryRange)}
+            - 最大内容绘制（LCP）：${val(perf.lcpMs, perf.lcpRange)}
+            - 完全加载完成（load）：${val(perf.loadMs, perf.loadRange)}${perf.runs > 1 ? `
+            以上为 ${perf.runs} 轮采样的中位数。` : ''}`
               : '';
 
             let result = `站点信息自动检查完毕🎉  
