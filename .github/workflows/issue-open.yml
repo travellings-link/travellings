@@ -269,11 +269,14 @@ jobs:
             - 完全加载完成（load）：${val(perf.loadMs, perf.loadRange)}${perf.runs > 1 ? `
             以上为 ${perf.runs} 轮采样的中位数。` : ''}`
               : '';
+            // 性能块和「仅供参考」之间留空行，否则两段挤在一起看不清分隔。
+            // 用转义的 \n 而不是跨行模板：本文件是 YAML 块标量，行首缩进必须一致。
+            const perfBlock = perfLines ? perfLines + '\n' : '';
 
             let result = `站点信息自动检查完毕🎉  
             自动检查结果：  
             - HTTP 请求检查：${json_result["axiosCheck"]["status"]}${json_result["axiosCheck"]["status"] === '✅RUN' ? '' : '、失败原因：' + json_result["axiosCheck"]["failedReason"] }
-            - 浏览器模拟检查：${json_result["browserCheck"]["status"]}${perfLines}
+            - 浏览器模拟检查：${json_result["browserCheck"]["status"]}${perfBlock}
             本检测仅为参考，最终结果以人工审核为准。
             <details><summary>原始返回值 点击查看详情</summary>
             ${JSON.stringify(json_result, null, 2)}
