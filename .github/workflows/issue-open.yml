@@ -253,10 +253,22 @@ jobs:
 
             replaceNodeValue(json_result);
 
+            // 性能指标（毫秒）。老版本 bot / 采不到时不输出，不硬凑 0。
+            const perf = json_result["perf"];
+            const ms = (v) => (typeof v === 'number' && v > 0 ? v + 'ms' : '未采集');
+            const perfLines = perf
+              ? `
+            - GET 响应时长：${ms(perf.getMs)}
+            - 首次内容绘制（FCP）：${ms(perf.fcpMs)}
+            - 检索到开往入口：${ms(perf.entryMs)}
+            - 最大内容绘制（LCP）：${ms(perf.lcpMs)}
+            - 完全加载完成（load）：${ms(perf.loadMs)}`
+              : '';
+
             let result = `站点信息自动检查完毕🎉  
             自动检查结果：  
             - HTTP 请求检查：${json_result["axiosCheck"]["status"]}${json_result["axiosCheck"]["status"] === '✅RUN' ? '' : '、失败原因：' + json_result["axiosCheck"]["failedReason"] }
-            - 浏览器模拟检查：${json_result["browserCheck"]["status"]}
+            - 浏览器模拟检查：${json_result["browserCheck"]["status"]}${perfLines}
             本检测仅为参考，最终结果以人工审核为准。
             <details><summary>原始返回值 点击查看详情</summary>
             ${JSON.stringify(json_result, null, 2)}
