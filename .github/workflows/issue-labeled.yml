@@ -93,6 +93,11 @@ jobs:
             const name = field('### 网站名称');
             const link = field('### 网站网址');
             const email = field('### 邮箱');
+            // 联系方式是三态下拉，但库里不单独存该偏好：
+            // issue / email 为 NULL 就代表站长不走该渠道，组合天然成立。
+            const contact = field('### 联系方式');
+            const viaIssue = contact !== '只通过邮箱联系';
+            const viaEmail = contact === '只通过邮箱联系' || contact === '同时通过 Issue 回复和邮箱联系';
 
             if (!name || !link || name === '_No response_' || link === '_No response_') {
               core.setFailed(`未能从 Issue 解析出名称/网址：name="${name}" link="${link}"`);
@@ -118,7 +123,10 @@ jobs:
             // 那等于为了一个可选字段把站点的收录也丢了。
             const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
             const payload = { name, link, issuesId: context.issue.number };
-            if (email && email !== '_No response_') {
+            // 站长不走 Issue 渠道就不写 issue；issue-labeled 只在「审核通过」时跑，
+            // 这里写入的正是本次申请 Issue。
+            if (viaIssue) payload.issue = context.issue.number;
+            if (viaEmail && email && email !== '_No response_') {
               if (EMAIL_RE.test(email)) {
                 payload.email = email;
               } else {
