@@ -92,6 +92,7 @@ jobs:
 
             const name = field('### 网站名称');
             const link = field('### 网站网址');
+            const email = field('### 邮箱');
 
             if (!name || !link || name === '_No response_' || link === '_No response_') {
               core.setFailed(`未能从 Issue 解析出名称/网址：name="${name}" link="${link}"`);
@@ -113,13 +114,25 @@ jobs:
               return out;
             };
 
+            // 邮箱是选填项。格式不合法就不传：接口会连整条一起拒掉，
+            // 那等于为了一个可选字段把站点的收录也丢了。
+            const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            const payload = { name, link, issuesId: context.issue.number };
+            if (email && email !== '_No response_') {
+              if (EMAIL_RE.test(email)) {
+                payload.email = email;
+              } else {
+                core.warning(`Issue 中的邮箱格式不合法，已跳过：${email}`);
+              }
+            }
+
             const res = await fetch(`${process.env.API_BASE}/action/add`, {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',
                 Cookie: `_tlogin=${base32Encode(process.env.ADMIN_TOKEN)}`,
               },
-              body: JSON.stringify([{ name, link, issuesId: context.issue.number }]),
+              body: JSON.stringify([payload]),
             });
 
             const data = await res.json();

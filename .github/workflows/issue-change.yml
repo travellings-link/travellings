@@ -55,6 +55,7 @@ jobs:
             const oldIssueNo = blank(field('### 原 Issue 编号')).replace(/\D/g, '');
             const newName = blank(field('### 新网站名称 (不更改名称请留空)'));
             const newUrl = blank(field('### 新网址（不更改网址请留空）'));
+            const newEmail = blank(field('### 新邮箱（不更改邮箱请留空）'));
 
             // 原 Issue 编号这个条件，需要先读回原 Issue 里登记的网址
             let oldIssueUrl = '';
@@ -119,6 +120,7 @@ jobs:
               const changes = [];
               if (newName) changes.push(`- 新网站名称：**${newName}**`);
               if (newUrl) changes.push(`- 新网址：**${newUrl}**`);
+              if (newEmail) changes.push(`- 新邮箱：**${newEmail}**`);
 
               if (changes.length === 0) {
                 await comment(
@@ -144,6 +146,7 @@ jobs:
                 id: matched.id,
                 newName,
                 newUrl,
+                newEmail,
               })} -->`;
 
               await comment(
@@ -273,8 +276,13 @@ jobs:
 
             const newName = blank(field('### 新网站名称 (不更改名称请留空)'));
             const newUrl = blank(field('### 新网址（不更改网址请留空）'));
+            const newEmail = blank(field('### 新邮箱（不更改邮箱请留空）'));
 
-            if (newName !== (matched.newName || '') || newUrl !== (matched.newUrl || '')) {
+            if (
+              newName !== (matched.newName || '') ||
+              newUrl !== (matched.newUrl || '') ||
+              newEmail !== (matched.newEmail || '')
+            ) {
               await comment(
                 [
                   '### ⚠️ 自动修改已跳过',
@@ -333,6 +341,16 @@ jobs:
             const payload = { id: matched.id };
             if (newName) payload.name = newName;
             if (newUrl) payload.link = newUrl;
+            // 邮箱格式不合法就不传：接口会连新名称/新网址一起拒掉。
+            const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (newEmail) {
+              if (EMAIL_RE.test(newEmail)) {
+                payload.email = newEmail;
+              } else {
+                await comment(`⚠️ 邮箱 \`${newEmail}\` 格式不合法，已跳过邮箱的修改，其它信息照常处理。`);
+                core.warning(`邮箱格式不合法，已跳过：${newEmail}`);
+              }
+            }
 
             const res = await fetch(`${API_BASE}/action/edit`, {
               method: 'POST',
@@ -354,6 +372,7 @@ jobs:
             const applied = [];
             if (newName) applied.push(`- 网站名称：**${newName}**`);
             if (newUrl) applied.push(`- 网址：**${newUrl}**`);
+            if (payload.email) applied.push(`- 邮箱：**${payload.email}**`);
 
             // 打标 + 关闭必须在本 job 内完成：用 GITHUB_TOKEN 打的 label 不会再触发 issue-labeled.yml
             await github.rest.issues.addLabels({
@@ -386,7 +405,7 @@ jobs:
                 '若信息更改前站点状态异常，请等待下一次巡查。',
                 '开往的 QQ 群：186690715，开往的 Telegram 群：[TravellingsCN](https://t.me/TravellingsCN)',
                 '',
-                `<!-- travellings-applied ${JSON.stringify({ id: matched.id, newName, newUrl })} -->`,
+                `<!-- travellings-applied ${JSON.stringify({ id: matched.id, newName, newUrl, newEmail })} -->`,
               ].join('\n'),
             );
 
