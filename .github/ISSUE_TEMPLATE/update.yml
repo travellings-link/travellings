@@ -43,6 +43,23 @@ body:
       label: 新网址（不更改网址请留空）
       description: 填写更改后的网址（以“https://”开头）
       placeholder: ex. https://www.travellings.cn
+  - type: dropdown
+    id: newcontact
+    attributes:
+      label: 新联系方式（不更改联系方式请留空）
+      description: |
+        选择后，未选中的渠道会被清空（例：只通过邮箱联系 = 不通过 Issue 回复）。
+      options:
+        - （不更改）
+        - 只通过 Issue 回复
+        - 只通过邮箱联系
+        - 同时通过 Issue 回复和邮箱联系
+  - type: input
+    id: newemail
+    attributes:
+      label: 新邮箱（不更改邮箱请留空）
+      description: 填写更改后的联系邮箱（不更改请留空）
+      placeholder: ex. name@example.com
   - type: textarea
     id: description
     attributes:

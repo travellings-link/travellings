@@ -31,11 +31,11 @@ body:
     attributes:
       label: 徽标位置
       description: |
-        只放在“网页底部”，或只放在“默认收起的菜单里”，审核通过率较低。请放在打开网页后能**直接看到的地方**（顶栏或固定的侧栏是不错的选择，可参见 Readme 或已收录的网站）别忘记检查**手机端**是否能看到开往徽标（手机端**允许**放置在折叠的菜单中）；
+        推荐放在打开网页后能**直接看到的地方**（顶栏或固定的侧栏是不错的选择，可参见 Readme 或已收录的网站）别忘记检查**手机端**是否能看到开往徽标（手机端**允许**放置在折叠的菜单中）；
       options:
         - label: 顶栏
         - label: 侧栏
-        - label: 底部（只选此项一般无法通过审核）
+        - label: 底部
         - label: 其它
   - type: input
     id: otherplace
@@ -55,8 +55,24 @@ body:
         - 生活兼技术
         - 论坛
         - 其它
+  - type: dropdown
+    id: contact
+    attributes:
+      label: 联系方式
+      description: |
+        当您的网站连续 3 次自动巡查异常或人工巡查异常时，我们会根据您的偏好联系您。请确保您选择的联系方式是您常用的、能及时收到消息的联系方式。
+      options:
+        - 只通过 Issue 回复
+        - 只通过邮箱联系
+        - 同时通过 Issue 回复和邮箱联系
     validations:
       required: true
+  - type: input
+    id: email
+    attributes:
+      label: 邮箱
+      description: |
+        如果您在上面选择了邮箱作为联系方式之一，则您需要在此空填写**一个**联系邮箱。
   - type: input
     id: remark
     attributes:
