@@ -90,12 +90,14 @@ jobs:
               return i === -1 ? '' : (lines[i + 2] || '').trim();
             };
 
+            // GitHub 表单的 dropdown 未选中时输出字面 None，下拉字段单独过滤。
+            const dropdown = (v) => (v === 'None' ? '' : v);
             const name = field('### 网站名称');
             const link = field('### 网站网址');
             const email = field('### 邮箱');
             // 联系方式是三态下拉，但库里不单独存该偏好：
             // issue / email 为 NULL 就代表站长不走该渠道，组合天然成立。
-            const contact = field('### 联系方式');
+            const contact = dropdown(field('### 联系方式'));
             const viaIssue = contact !== '只通过邮箱联系';
             const viaEmail = contact === '只通过邮箱联系' || contact === '同时通过 Issue 回复和邮箱联系';
 

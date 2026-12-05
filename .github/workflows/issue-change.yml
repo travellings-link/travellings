@@ -39,6 +39,9 @@ jobs:
             // 下拉项不选时 GitHub 输出 _No response_；「（不更改）」是模板早期的显式空选项，
             // 已从模板移除，保留判断以兼容此前提交的正文。
             const blank = (v) => (!v || v === '_No response_' || v === '（不更改）' ? '' : v);
+            // GitHub 表单的 dropdown 未选中时输出字面 None（input 才输出 _No response_）。
+            // 下拉字段单独过一层，不能并进 blank()——自由输入字段可能真的就叫 None。
+            const dropdown = (v) => (v === 'None' ? '' : v);
             const norm = (u) =>
               (u || '').trim().toLowerCase()
                 .replace(/^https?:\/\//, '')
@@ -58,7 +61,7 @@ jobs:
             const newName = blank(field('### 新网站名称 (不更改名称请留空)'));
             const newUrl = blank(field('### 新网址（不更改网址请留空）'));
             const newEmail = blank(field('### 新邮箱（不更改邮箱请留空）'));
-            const newContact = blank(field('### 新联系方式（不更改联系方式请留空）'));
+            const newContact = dropdown(blank(field('### 新联系方式（不更改联系方式请留空）')));
 
             // 原 Issue 编号这个条件，需要先读回原 Issue 里登记的网址
             let oldIssueUrl = '';
@@ -275,6 +278,9 @@ jobs:
             // 下拉项不选时 GitHub 输出 _No response_；「（不更改）」是模板早期的显式空选项，
             // 已从模板移除，保留判断以兼容此前提交的正文。
             const blank = (v) => (!v || v === '_No response_' || v === '（不更改）' ? '' : v);
+            // GitHub 表单的 dropdown 未选中时输出字面 None（input 才输出 _No response_）。
+            // 下拉字段单独过一层，不能并进 blank()——自由输入字段可能真的就叫 None。
+            const dropdown = (v) => (v === 'None' ? '' : v);
             const norm = (u) =>
               (u || '').trim().toLowerCase()
                 .replace(/^https?:\/\//, '')
@@ -284,7 +290,7 @@ jobs:
             const newName = blank(field('### 新网站名称 (不更改名称请留空)'));
             const newUrl = blank(field('### 新网址（不更改网址请留空）'));
             const newEmail = blank(field('### 新邮箱（不更改邮箱请留空）'));
-            const newContact = blank(field('### 新联系方式（不更改联系方式请留空）'));
+            const newContact = dropdown(blank(field('### 新联系方式（不更改联系方式请留空）')));
             // 联系偏好不单独存列：issue / email 为 NULL 即代表站长不走该渠道，
             // 三态偏好由两列的 NULL 组合天然表达。
 
@@ -292,7 +298,7 @@ jobs:
               newName !== (matched.newName || '') ||
               newUrl !== (matched.newUrl || '') ||
               newEmail !== (matched.newEmail || '') ||
-              newContact !== (matched.newContact || '')
+              newContact !== dropdown(matched.newContact || '')
             ) {
               await comment(
                 [
