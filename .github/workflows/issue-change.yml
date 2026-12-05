@@ -36,7 +36,8 @@ jobs:
               const i = lines.findIndex((l) => l.trim() === title);
               return i === -1 ? '' : (lines[i + 2] || '').trim();
             };
-            // 下拉项无法留空，模板用「（不更改）」表示保持原值。
+            // 下拉项不选时 GitHub 输出 _No response_；「（不更改）」是模板早期的显式空选项，
+            // 已从模板移除，保留判断以兼容此前提交的正文。
             const blank = (v) => (!v || v === '_No response_' || v === '（不更改）' ? '' : v);
             const norm = (u) =>
               (u || '').trim().toLowerCase()
@@ -271,7 +272,8 @@ jobs:
               const i = lines.findIndex((l) => l.trim() === title);
               return i === -1 ? '' : (lines[i + 2] || '').trim();
             };
-            // 下拉项无法留空，模板用「（不更改）」表示保持原值。
+            // 下拉项不选时 GitHub 输出 _No response_；「（不更改）」是模板早期的显式空选项，
+            // 已从模板移除，保留判断以兼容此前提交的正文。
             const blank = (v) => (!v || v === '_No response_' || v === '（不更改）' ? '' : v);
             const norm = (u) =>
               (u || '').trim().toLowerCase()

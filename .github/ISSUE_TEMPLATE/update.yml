@@ -50,7 +50,6 @@ body:
       description: |
         选择后，未选中的渠道会被清空（例：只通过邮箱联系 = 不通过 Issue 回复）。
       options:
-        - （不更改）
         - 只通过 Issue 回复
         - 只通过邮箱联系
         - 同时通过 Issue 回复和邮箱联系
