@@ -36,7 +36,8 @@ jobs:
               const i = lines.findIndex((l) => l.trim() === title);
               return i === -1 ? '' : (lines[i + 2] || '').trim();
             };
-            const blank = (v) => (!v || v === '_No response_' ? '' : v);
+            // 下拉项无法留空，模板用「（不更改）」表示保持原值。
+            const blank = (v) => (!v || v === '_No response_' || v === '（不更改）' ? '' : v);
             const norm = (u) =>
               (u || '').trim().toLowerCase()
                 .replace(/^https?:\/\//, '')
@@ -55,6 +56,8 @@ jobs:
             const oldIssueNo = blank(field('### 原 Issue 编号')).replace(/\D/g, '');
             const newName = blank(field('### 新网站名称 (不更改名称请留空)'));
             const newUrl = blank(field('### 新网址（不更改网址请留空）'));
+            const newEmail = blank(field('### 新邮箱（不更改邮箱请留空）'));
+            const newContact = blank(field('### 新联系方式（不更改联系方式请留空）'));
 
             // 原 Issue 编号这个条件，需要先读回原 Issue 里登记的网址
             let oldIssueUrl = '';
@@ -119,6 +122,8 @@ jobs:
               const changes = [];
               if (newName) changes.push(`- 新网站名称：**${newName}**`);
               if (newUrl) changes.push(`- 新网址：**${newUrl}**`);
+              if (newEmail) changes.push(`- 新邮箱：**${newEmail}**`);
+              if (newContact) changes.push(`- 新联系方式：**${newContact}**`);
 
               if (changes.length === 0) {
                 await comment(
@@ -144,6 +149,8 @@ jobs:
                 id: matched.id,
                 newName,
                 newUrl,
+                newEmail,
+                newContact,
               })} -->`;
 
               await comment(
@@ -264,7 +271,8 @@ jobs:
               const i = lines.findIndex((l) => l.trim() === title);
               return i === -1 ? '' : (lines[i + 2] || '').trim();
             };
-            const blank = (v) => (!v || v === '_No response_' ? '' : v);
+            // 下拉项无法留空，模板用「（不更改）」表示保持原值。
+            const blank = (v) => (!v || v === '_No response_' || v === '（不更改）' ? '' : v);
             const norm = (u) =>
               (u || '').trim().toLowerCase()
                 .replace(/^https?:\/\//, '')
@@ -273,8 +281,17 @@ jobs:
 
             const newName = blank(field('### 新网站名称 (不更改名称请留空)'));
             const newUrl = blank(field('### 新网址（不更改网址请留空）'));
+            const newEmail = blank(field('### 新邮箱（不更改邮箱请留空）'));
+            const newContact = blank(field('### 新联系方式（不更改联系方式请留空）'));
+            // 联系偏好不单独存列：issue / email 为 NULL 即代表站长不走该渠道，
+            // 三态偏好由两列的 NULL 组合天然表达。
 
-            if (newName !== (matched.newName || '') || newUrl !== (matched.newUrl || '')) {
+            if (
+              newName !== (matched.newName || '') ||
+              newUrl !== (matched.newUrl || '') ||
+              newEmail !== (matched.newEmail || '') ||
+              newContact !== (matched.newContact || '')
+            ) {
               await comment(
                 [
                   '### ⚠️ 自动修改已跳过',
@@ -333,6 +350,34 @@ jobs:
             const payload = { id: matched.id };
             if (newName) payload.name = newName;
             if (newUrl) payload.link = newUrl;
+            // 邮箱格式不合法就不传：接口会连新名称/新网址一起拒掉。
+            const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (newEmail) {
+              if (EMAIL_RE.test(newEmail)) {
+                payload.email = newEmail;
+              } else {
+                await comment(`⚠️ 邮箱 \`${newEmail}\` 格式不合法，已跳过邮箱的修改，其它信息照常处理。`);
+                core.warning(`邮箱格式不合法，已跳过：${newEmail}`);
+              }
+            }
+
+            // 三态联系偏好：未选中的渠道写 NULL（api 的 edit 接受显式 null 表示清空）。
+            // 本次变更生效后它就是该站最后一个有效变更，故 issue 指向本 Issue 自身。
+            // 用「校验后确实会写进去的邮箱」判断，否则格式非法时邮箱没写成、Issue 又被清空，
+            // 站长就彻底联系不上了。
+            const willEmail = Boolean(payload.email);
+            const wantsEmail = newContact === '只通过邮箱联系' || newContact === '同时通过 Issue 回复和邮箱联系';
+            if (newContact && wantsEmail && !willEmail) {
+              await comment('⚠️ 您选择了通过邮箱联系，但没有可用的联系邮箱（未填写或格式不合法）。为避免两个渠道同时失效，本次未改动联系方式，请补填邮箱后重新申请。');
+              core.warning('联系偏好含邮箱但没有可用邮箱，跳过联系方式改动');
+            } else if (newContact === '只通过 Issue 回复') {
+              payload.issue = issue.number;
+              payload.email = null;
+            } else if (newContact === '只通过邮箱联系') {
+              payload.issue = null;
+            } else if (newContact === '同时通过 Issue 回复和邮箱联系') {
+              payload.issue = issue.number;
+            }
 
             const res = await fetch(`${API_BASE}/action/edit`, {
               method: 'POST',
@@ -354,6 +399,9 @@ jobs:
             const applied = [];
             if (newName) applied.push(`- 网站名称：**${newName}**`);
             if (newUrl) applied.push(`- 网址：**${newUrl}**`);
+            if (payload.email) applied.push(`- 邮箱：**${payload.email}**`);
+            if (payload.email === null) applied.push('- 邮箱：**已清空**');
+            if (newContact) applied.push(`- 联系方式偏好：**${newContact}**`);
 
             // 打标 + 关闭必须在本 job 内完成：用 GITHUB_TOKEN 打的 label 不会再触发 issue-labeled.yml
             await github.rest.issues.addLabels({
@@ -386,7 +434,7 @@ jobs:
                 '若信息更改前站点状态异常，请等待下一次巡查。',
                 '开往的 QQ 群：186690715，开往的 Telegram 群：[TravellingsCN](https://t.me/TravellingsCN)',
                 '',
-                `<!-- travellings-applied ${JSON.stringify({ id: matched.id, newName, newUrl })} -->`,
+                `<!-- travellings-applied ${JSON.stringify({ id: matched.id, newName, newUrl, newEmail, newContact })} -->`,
               ].join('\n'),
             );
 
