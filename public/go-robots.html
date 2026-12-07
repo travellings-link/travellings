@@ -78,6 +78,29 @@
             margin-bottom: 10px;
         }
 
+        .error-banner {
+            display: none;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 20px;
+            background: #2b1d2a;
+            color: var(--text-primary);
+            border-bottom: 1px solid var(--error);
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .error-banner span {
+            flex: 1;
+        }
+
+        .error-banner a {
+            color: var(--error);
+            flex-shrink: 0;
+            white-space: nowrap;
+            text-underline-offset: 3px;
+        }
+
         .pref-link {
             color: #9d4edd;
             text-decoration: none;
@@ -282,6 +305,11 @@
                 <i class="fas fa-cog"></i> 前往设置偏好
             </a>
         </div>
+
+        <div class="error-banner" id="errorBanner" role="alert" aria-live="polite">
+            <span>开往暂时无法获取站点，请点击「换一个」重试。</span>
+            <a href="https://status.travellings.cn/" target="_blank" rel="noopener">查看开往状态</a>
+        </div>
         
         <div class="chat-history" id="chatHistory">
             <div class="message bot-message">
@@ -334,6 +362,14 @@
         function hideLoading() {
             document.getElementById('loadingSpinner').style.display = 'none';
         }
+
+        function showErrorBanner() {
+            document.getElementById('errorBanner').style.display = 'flex';
+        }
+
+        function hideErrorBanner() {
+            document.getElementById('errorBanner').style.display = 'none';
+        }
         
         // 显示消息
         function showMessage(text, website = null) {
@@ -384,6 +420,7 @@
             try {
                 const website = await fetchWithRetry(() => requestRandomWebsite(getSetting("tag")), 3);
                 hideLoading();
+                hideErrorBanner();
                 currentWebsite = website;
 
                 const tagName = website.tag ? getTagName(website.tag) : '';
@@ -392,7 +429,8 @@
                 showMessage(`发现了一个有趣的站点：${website.name}${typeInfo}，您想前往探索吗？`, website);
             } catch (error) {
                 hideLoading();
-                showMessage("开往暂时无法获取站点，请点击「换一个」重试，或稍后再试。也可查看 <a href=\"https://status.travellings.cn/\" target=\"_blank\" rel=\"noopener\" style=\"color:#9d4edd;\">开往状态</a> 了解是否已知故障。");
+                currentWebsite = null;
+                showErrorBanner();
             }
         }
         
