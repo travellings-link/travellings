@@ -30,7 +30,7 @@ body:
       description: 请填写之前申请加入的 Issue 的编号（若您的网站信息曾变更过，以最后一次申请变更的 Issue 编号为准），便于确认身份（以#开头）。实在找不到可留空。
       placeholder: "ex. #1234"
     validations:
-      required: flase
+      required: false
   - type: input
     id: name
     attributes:
