@@ -27,10 +27,10 @@ body:
     id: oldissue
     attributes:
       label: 原 Issue 编号
-      description: 请填写之前申请加入的 Issue 的编号，便于确认身份（以#开头）
+      description: 请填写之前申请加入的 Issue 的编号（若您的网站信息曾变更过，以最后一次申请变更的 Issue 编号为准），便于确认身份（以#开头）。实在找不到可留空。
       placeholder: "ex. #1234"
     validations:
-      required: true
+      required: flase
   - type: input
     id: name
     attributes:
@@ -48,7 +48,7 @@ body:
     attributes:
       label: 新联系方式（不更改联系方式请留空）
       description: |
-        选择后，未选中的渠道会被清空（例：只通过邮箱联系 = 不通过 Issue 回复）。
+        选择后，未选中的渠道信息会被清空（例：只通过邮箱联系 = 不通过 Issue 回复）。若您没有选择过此选项，则默认 “只通过 Issue 回复”。
       options:
         - 只通过 Issue 回复
         - 只通过邮箱联系
@@ -57,7 +57,7 @@ body:
     id: newemail
     attributes:
       label: 新邮箱（不更改邮箱请留空）
-      description: 填写更改后的联系邮箱（不更改请留空）
+      description: 填写更改后的联系邮箱（不更改请留空）。若您不想通过邮箱接收通知，请不要填写；若您想退订邮件，请在上一选项选择 “只通过 Issue 回复”。
       placeholder: ex. name@example.com
   - type: textarea
     id: description
@@ -69,7 +69,7 @@ body:
     attributes:
       label: 请确认以下事项
       description: |
-        1. 请确认 [开往成员列表](https://list.travellings.cn/) 中能搜索到您的原网址，如果搜索不到，可能是[已被移除](https://www.travellings.cn/post/removed-dead-site)，请重新申请加入。
+        1. 请确认 [开往成员列表](https://list.travellings.cn/) 中能搜索到您的原网址，如果搜索不到，可能是[已被移除](https://www.travellings.cn/blog/202612.html)，请重新申请加入。
         2. 开往维护组会再次审核您变更后的网址是否符合收录要求。
       options:
         - label: 我已确认以上事项
