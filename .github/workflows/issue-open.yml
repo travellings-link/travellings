@@ -3,10 +3,16 @@
 name: 【Open】Label and move to project on issue open
 on:
   issues:
-    types: [opened]
+    types: [opened, edited]
+
+# 同一工单连续编辑时取消旧检查，避免旧结果后到覆盖新结果
+concurrency:
+  group: issue-open-check-${{ github.event.issue.number }}
+  cancel-in-progress: true
 
 jobs:
   label-issue:
+    if: github.event.action == 'opened'
     runs-on: ubuntu-latest
     permissions:
       issues: write
@@ -27,8 +33,8 @@ jobs:
             }
 
   auto-check-assistant:
-    # 如果包含“反馈”标签，则跳过整个 job
-    if: ${{ !contains(github.event.issue.labels.*.name, '反馈') }}
+    # 包含“反馈”标签跳过；edited 仅在正文变化时跑（只改标题不重测）
+    if: ${{ !contains(github.event.issue.labels.*.name, '反馈') && (github.event.action == 'opened' || github.event.changes.body) }}
     strategy:
       fail-fast: false
       max-parallel: 3
@@ -149,8 +155,8 @@ jobs:
           echo "result=${last_result}" >> "$GITHUB_OUTPUT"
 
   comment-auto-check-assistant-result:
-    # 如果包含“反馈”标签，则跳过整个 job
-    if: ${{ !contains(github.event.issue.labels.*.name, '反馈') }}
+    # 与 auto-check-assistant 保持一致的触发条件
+    if: ${{ !contains(github.event.issue.labels.*.name, '反馈') && (github.event.action == 'opened' || github.event.changes.body) }}
     runs-on: ubuntu-latest
     needs: [auto-check-assistant]
     steps:
@@ -202,17 +208,38 @@ jobs:
 
             const websiteUrl = await getWebsiteURL(context, github);
 
-            if (websiteUrl === undefined){
-              console.log('未能获取到有效的网址');
-              // 此时 process.env.RESULT 为 null
-              const issue = context.issue;
-              const label = context.payload.label;
-              github.issues.createComment({
-                issue_number: issue.number,
+            // 同一工单已有 bot 检查结论就原地更新，避免站长反复改网址时刷屏。
+            const upsertCheckComment = async (body) => {
+              const list = await github.issues.listComments({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
-                body: "站点信息自动检查失败❌\n未能获取到有效的网址"
+                issue_number: context.issue.number,
+                per_page: 100
               });
+              const mine = (list.data || []).filter((c) =>
+                c.user && c.user.type === 'Bot' && typeof c.body === 'string' && c.body.includes('站点信息自动检查')
+              );
+              const prev = mine[mine.length - 1];
+              if (prev) {
+                await github.issues.updateComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  comment_id: prev.id,
+                  body
+                });
+              } else {
+                await github.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: context.issue.number,
+                  body
+                });
+              }
+            };
+
+            if (websiteUrl === undefined){
+              console.log('未能获取到有效的网址');
+              await upsertCheckComment("站点信息自动检查失败❌\n未能获取到有效的网址\n\n如果信息填写有误，可以直接 Edit 编辑本 Issue 正文（无需新开 Issue），保存后会自动重新检查。");
               return;
             }
 
@@ -257,6 +284,9 @@ jobs:
             // 用转义的 \n 而不是跨行模板：本文件是 YAML 块标量，行首缩进必须一致。
             const perfBlock = perfLines ? perfLines + '\n' : '';
 
+            const checkFailed = json_result["axiosCheck"]["status"] !== '✅RUN' || json_result["browserCheck"]["status"] !== '✅RUN';
+            const editTip = checkFailed ? '\n\n如果信息填写有误，可以直接 Edit 编辑本 Issue 正文（无需新开 Issue），保存后会自动重新检查。' : '';
+
             let result = `站点信息自动检查完毕🎉  
             自动检查结果：  
             - HTTP 请求检查：${json_result["axiosCheck"]["status"]}${json_result["axiosCheck"]["status"] === '✅RUN' ? '' : '、失败原因：' + json_result["axiosCheck"]["failedReason"] }
@@ -264,13 +294,6 @@ jobs:
             本检测仅为参考，最终结果以人工审核为准。
             <details><summary>原始返回值 点击查看详情</summary>
             ${JSON.stringify(json_result, null, 2)}
-            </details>`;
+            </details>${editTip}`;
 
-            const issue = context.issue;
-            const label = context.payload.label;
-            github.issues.createComment({
-              issue_number: issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: result
-            });
+            await upsertCheckComment(result);
