@@ -48,7 +48,7 @@ body:
     attributes:
       label: 新联系方式（不更改联系方式请留空）
       description: |
-        选择后，未选中的渠道信息会被清空（例：只通过邮箱联系 = 不通过 Issue 回复）。若您没有选择过此选项，则默认 “只通过 Issue 回复”。
+        选择后，未选中的渠道信息会被清空（例：只通过邮箱联系 = 不通过 Issue 回复）。不更改联系方式请留空，将保持原有的通知渠道偏好。
       options:
         - 只通过 Issue 回复
         - 只通过邮箱联系
@@ -69,7 +69,7 @@ body:
     attributes:
       label: 请确认以下事项
       description: |
-        1. 请确认 [开往成员列表](https://list.travellings.cn/) 中能搜索到您的原网址，如果搜索不到，可能是[已被移除](https://www.travellings.cn/blog/202612.html)，请重新申请加入。
+        1. 请确认 [开往成员列表](https://list.travellings.cn/) 中能搜索到您的原网址，如果搜索不到，可能是[已被移除](https://www.travellings.cn/blog/202612-1)，请重新申请加入。
         2. 开往维护组会再次审核您变更后的网址是否符合收录要求。
       options:
         - label: 我已确认以上事项

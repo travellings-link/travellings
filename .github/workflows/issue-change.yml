@@ -313,13 +313,20 @@ jobs:
               return;
             }
 
+            // 无论是否改网址都需要旧记录来判断原通知渠道，统一拉取一次。
+            const resAll = await fetch(`${API_BASE}/all`);
+            if (!resAll.ok) {
+              core.setFailed(`成员列表接口异常：HTTP ${resAll.status}`);
+              return;
+            }
+            const sites = (await resAll.json()).data || [];
+            const oldSite = sites.find((w) => w.id === matched.id);
+            if (!oldSite) {
+              await comment('⚠️ 在成员列表中未找到匹配站点（可能已被移除），本次未修改任何数据，请维护组人工核对。');
+              core.info(`未找到 ID ${matched.id}，跳过自动修改`);
+              return;
+            }
             if (newUrl) {
-              const res = await fetch(`${API_BASE}/all`);
-              if (!res.ok) {
-                core.setFailed(`成员列表接口异常：HTTP ${res.status}`);
-                return;
-              }
-              const sites = (await res.json()).data || [];
               const dup = sites.find((w) => w.id !== matched.id && norm(w.url) === norm(newUrl));
               if (dup) {
                 await comment(
@@ -370,21 +377,26 @@ jobs:
             }
 
             // 三态联系偏好：未选中的渠道写 NULL（api 的 edit 接受显式 null 表示清空）。
-            // 本次变更生效后它就是该站最后一个有效变更，故 issue 指向本 Issue 自身。
-            // 用「校验后确实会写进去的邮箱」判断，否则格式非法时邮箱没写成、Issue 又被清空，
-            // 站长就彻底联系不上了。
-            const willEmail = Boolean(payload.email);
+            // issue 列是「当前用于 Issue 通知的工单号」：除「新选只通过邮箱」或
+            // 「原本只通过邮件且本次未改联系方式」外，有效变更后均指向本 Issue。
+            // 邮箱可用性按「本次新邮箱或库内已有邮箱」判断，避免已有邮箱却因未重填被误判不可用，
+            // 同时保证格式非法时邮箱没写成就不会把 Issue 清空，站长不会彻底联系不上。
+            const effectiveEmail = payload.email || oldSite.email || '';
             const wantsEmail = newContact === '只通过邮箱联系' || newContact === '同时通过 Issue 回复和邮箱联系';
-            if (newContact && wantsEmail && !willEmail) {
+            const origViaIssue = Number(oldSite.issue) > 0;
+            if (newContact && wantsEmail && !effectiveEmail) {
               await comment('⚠️ 您选择了通过邮箱联系，但没有可用的联系邮箱（未填写或格式不合法）。为避免两个渠道同时失效，本次未改动联系方式，请补填邮箱后重新申请。');
               core.warning('联系偏好含邮箱但没有可用邮箱，跳过联系方式改动');
-            } else if (newContact === '只通过 Issue 回复') {
-              payload.issue = issue.number;
-              payload.email = null;
-            } else if (newContact === '只通过邮箱联系') {
-              payload.issue = null;
-            } else if (newContact === '同时通过 Issue 回复和邮箱联系') {
-              payload.issue = issue.number;
+            } else {
+              if (newContact === '只通过 Issue 回复') {
+                payload.email = null;
+              }
+              if (newContact === '只通过邮箱联系') {
+                payload.issue = null;
+              } else if (newContact || origViaIssue) {
+                payload.issue = issue.number;
+              }
+              // 其余（留空且原本只通过邮件）：不传 payload.issue，保持原 null
             }
 
             const res = await fetch(`${API_BASE}/action/edit`, {
@@ -410,6 +422,53 @@ jobs:
             if (payload.email) applied.push(`- 邮箱：**${payload.email}**`);
             if (payload.email === null) applied.push('- 邮箱：**已清空**');
             if (newContact) applied.push(`- 联系方式偏好：**${newContact}**`);
+
+            // 若通知工单号迁移或改为仅邮箱通知，顺手收尾不再承担通知职责的旧巡查工单。
+            // 只动仍 open 且带「自动巡查」标签的单（与巡查机器人一致，人工接管的不碰）；
+            // 失败只记 warning，不影响已落库的数据和本变更单的关闭。
+            const prevIssue = Number(oldSite.issue) > 0 ? Number(oldSite.issue) : 0;
+            if (prevIssue && prevIssue !== issue.number && prevIssue !== Number(payload.issue)) {
+              try {
+                const { data: prev } = await github.rest.issues.get({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: prevIssue,
+                });
+                const prevLabels = (prev.labels || []).map((l) => (typeof l === 'string' ? l : l.name));
+                if (prev.state === 'open' && prevLabels.includes('自动巡查')) {
+                  const nextIssue = Number(payload.issue);
+                  await github.rest.issues.createComment({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    issue_number: prevIssue,
+                    body: nextIssue
+                      ? `站点信息变更已生效，后续自动巡查提醒将转至 #${nextIssue}，本旧巡查工单由信息变更流程自动关闭。`
+                      : `站点信息变更已生效（见 #${issue.number}），通知偏好已调整为仅通过邮箱联系，本旧巡查工单由信息变更流程自动关闭。`,
+                  });
+                  await github.rest.issues.update({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    issue_number: prevIssue,
+                    state: 'closed',
+                  });
+                  for (const name of ['巡查异常', '自动巡查']) {
+                    try {
+                      await github.rest.issues.removeLabel({
+                        owner: context.repo.owner,
+                        repo: context.repo.repo,
+                        issue_number: prevIssue,
+                        name,
+                      });
+                    } catch (e) {
+                      core.warning(`移除旧工单标签 ${name} 失败：${e.message}`);
+                    }
+                  }
+                  applied.push(`- 原巡查工单 #${prevIssue}：已自动收尾关闭`);
+                }
+              } catch (e) {
+                core.warning(`收尾旧巡查工单 #${prevIssue} 失败：${e.message}`);
+              }
+            }
 
             // 打标 + 关闭必须在本 job 内完成：用 GITHUB_TOKEN 打的 label 不会再触发 issue-labeled.yml
             await github.rest.issues.addLabels({
