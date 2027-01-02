@@ -66,38 +66,30 @@ jobs:
               });
               const issueBody = issueResponse.data.body;
               const lines = issueBody.split('\n');
-              let websiteUrl = '';
 
-              // 新申请拿到网址
-              for (let i = 0; i < lines.length; i++) {
-                if (lines[i].trim() === '### 网站网址') {
-                  websiteUrl = lines[i + 2].trim();
-                  break;
+              // 兼容标准表单（标题后有空行）与手贴正文（无空行）：取标题后首个非空且非下一标题的行
+              const readField = (heading) => {
+                const i = lines.findIndex((l) => l.trim() === heading);
+                if (i === -1) return '';
+                for (let j = i + 1; j < lines.length; j++) {
+                  const v = lines[j].trim();
+                  if (!v) continue;
+                  return /^#{1,6}\s/.test(v) ? '' : v;
                 }
+                return '';
+              };
+
+              // 依次尝试：新申请网址 → 变更单新网址 → 变更单原网址（不改网址时回退）
+              let websiteUrl = readField('### 网站网址');
+              if (websiteUrl === '' || websiteUrl === '_No response_') {
+                websiteUrl = readField('### 新网址（不更改网址请留空）');
+              }
+              if (websiteUrl === '' || websiteUrl === '_No response_') {
+                websiteUrl = readField('### 原网址');
               }
 
-              // 申请更改的拿到网址
-              if (websiteUrl === '') {
-                for (let i = 0; i < lines.length; i++) {
-                  if (lines[i].trim() === '### 新网址（不更改网址请留空）') {
-                    websiteUrl = lines[i + 2].trim();
-                    break;
-                  }
-                }
-              }
-
-              // 申请更改类，但是不改网址的
-              if (websiteUrl === '_No response_') {
-                for (let i = 0; i < lines.length; i++) {
-                  if (lines[i].trim() === '### 原网址') {
-                    websiteUrl = lines[i + 2].trim();
-                    break;
-                  }
-                }
-              }
-              
               // 还是没拿到网址啥的就退出
-              if (websiteUrl === '_No response_' | websiteUrl === '' ) {
+              if (websiteUrl === '_No response_' || websiteUrl === '') {
                 // core.setFailed('未能获取到有效的网址');
                 return;
               }
@@ -177,38 +169,30 @@ jobs:
               });
               const issueBody = issueResponse.data.body;
               const lines = issueBody.split('\n');
-              let websiteUrl = '';
 
-              // 新申请拿到网址
-              for (let i = 0; i < lines.length; i++) {
-                if (lines[i].trim() === '### 网站网址') {
-                  websiteUrl = lines[i + 2].trim();
-                  break;
+              // 兼容标准表单（标题后有空行）与手贴正文（无空行）：取标题后首个非空且非下一标题的行
+              const readField = (heading) => {
+                const i = lines.findIndex((l) => l.trim() === heading);
+                if (i === -1) return '';
+                for (let j = i + 1; j < lines.length; j++) {
+                  const v = lines[j].trim();
+                  if (!v) continue;
+                  return /^#{1,6}\s/.test(v) ? '' : v;
                 }
+                return '';
+              };
+
+              // 依次尝试：新申请网址 → 变更单新网址 → 变更单原网址（不改网址时回退）
+              let websiteUrl = readField('### 网站网址');
+              if (websiteUrl === '' || websiteUrl === '_No response_') {
+                websiteUrl = readField('### 新网址（不更改网址请留空）');
+              }
+              if (websiteUrl === '' || websiteUrl === '_No response_') {
+                websiteUrl = readField('### 原网址');
               }
 
-              // 申请更改的拿到网址
-              if (websiteUrl === '') {
-                for (let i = 0; i < lines.length; i++) {
-                  if (lines[i].trim() === '### 新网址（不更改网址请留空）') {
-                    websiteUrl = lines[i + 2].trim();
-                    break;
-                  }
-                }
-              }
-
-              // 申请更改类，但是不改网址的
-              if (websiteUrl === '_No response_') {
-                for (let i = 0; i < lines.length; i++) {
-                  if (lines[i].trim() === '### 原网址') {
-                    websiteUrl = lines[i + 2].trim();
-                    break;
-                  }
-                }
-              }
-              
               // 还是没拿到网址啥的就退出
-              if (websiteUrl === '_No response_' | websiteUrl === '' ) {
+              if (websiteUrl === '_No response_' || websiteUrl === '') {
                 // core.setFailed('未能获取到有效的网址');
                 return;
               }
